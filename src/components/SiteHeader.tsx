@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
@@ -33,13 +33,17 @@ export function SiteHeader() {
   const pathname = usePathname();
   const { data: session, status, update } = useSession();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const syncedPathname = useRef<string>(pathname);
   const user = session?.user;
   const isEditor = user?.role === "editor" || user?.role === "admin";
 
   // После входа через серверный action SessionProvider мог не знать о новой cookie:
-  // просим его перечитать сессию (в том числе на публичных страницах, куда вернул redirect).
+  // при смене пути просим его перечитать сессию. update() на время запроса переводит
+  // status в "loading", поэтому синхронизируемся один раз на путь — иначе эффект
+  // зацикливается и прячет кнопки входа. Начальный путь уже загружает сам SessionProvider.
   useEffect(() => {
-    if (status === "unauthenticated") {
+    if (status === "unauthenticated" && syncedPathname.current !== pathname) {
+      syncedPathname.current = pathname;
       void update();
     }
   }, [pathname, status, update]);
