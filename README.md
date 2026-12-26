@@ -5,6 +5,8 @@
 каталог с фильтрами в URL и streaming, персональный прогресс, mock-интервью с таймером и самооценкой,
 ролевая админка редактора, Auth.js, PostgreSQL + Drizzle ORM и SEO-разметку.
 
+**Репозиторий:** [Acollit/interview](https://github.com/Acollit/interview) · **CI:** GitHub Actions, зелёный
+(51 unit-тест, 23 e2e, сборка и сид на сервисном PostgreSQL).
 **Планируемый адрес:** `https://interview.acollit.ru/` (Vercel + облачный PostgreSQL; см. раздел «Деплой»).
 
 ## Возможности
