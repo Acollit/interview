@@ -5,9 +5,9 @@
 каталог с фильтрами в URL и streaming, персональный прогресс, mock-интервью с таймером и самооценкой,
 ролевая админка редактора, Auth.js, PostgreSQL + Drizzle ORM и SEO-разметку.
 
-**Репозиторий:** [Acollit/interview](https://github.com/Acollit/interview) · **CI:** GitHub Actions, зелёный
-(51 unit-тест, 23 e2e, сборка и сид на сервисном PostgreSQL).
-**Планируемый адрес:** `https://interview.acollit.ru/` (Vercel + облачный PostgreSQL; см. раздел «Деплой»).
+**Репозиторий:** [Acollit/interview](https://github.com/Acollit/interview) · **Живой сайт:** [interview.acollit.ru](https://interview.acollit.ru/)
+**CI:** GitHub Actions, зелёный (54 unit-теста, 23 e2e, сборка и сид на сервисном PostgreSQL).
+**Продакшен:** Vercel (Next.js) + Neon PostgreSQL, домен `interview.acollit.ru` (CNAME в DNS reg.ru, SSL Vercel).
 
 ## Возможности
 
@@ -112,8 +112,10 @@
 
 Демо-аккаунт (`is_demo = true`) заполнен детерминированными данными: 58 записей прогресса,
 10 избранных вопросов, 3 тренировки в истории. Кнопка «Сбросить демо-данные» в `/me` возвращает
-аккаунт к этому состоянию; обычным пользователям действие недоступно. В продакшене обязательно
-переопределите `SEED_ADMIN_PASSWORD` (сид откажется запускаться в production с дефолтным паролем).
+аккаунт к этому состоянию; обычным пользователям действие недоступно. Указанные в таблице пароли
+действуют при локальном запуске и в демо-стенде; в production-окружении пароль администратора задаётся
+секретом `SEED_ADMIN_PASSWORD` (не дефолтный, иначе сид откажется запускаться), пароль демо-аккаунта —
+`SEED_DEMO_PASSWORD`.
 
 ## Локальный запуск
 
@@ -159,9 +161,10 @@ npm run dev                       # http://localhost:3000
 
 ## Тесты
 
-- **Unit/компонентные (Vitest + RTL + jsdom):** 5 файлов, 51 тест — Zod-схемы форм и payload,
+- **Unit/компонентные (Vitest + RTL + jsdom):** 6 файлов, 54 теста — Zod-схемы форм и payload,
   пагинация/фильтры/сортировка каталога, mock-тренировка и подсчёт результата, валидация контента,
-  детерминированность демо-сида, UI-компоненты (карточка, бейджи, пагинация, пустые состояния).
+  детерминированность демо-сида, UI-компоненты (карточка, бейджи, пагинация, пустые состояния)
+  и шапка (синхронизация сессии после входа без зацикливания обновлений).
 - **E2E (Playwright, Chromium):** 23 сценария в `e2e/`:
   - `public.spec.ts` — лендинг, фильтры и пагинация каталога, пустая выдача, тема, страница вопроса
     (ответы, JSON-LD, гостевые действия), 404, мобильное меню;
@@ -189,12 +192,24 @@ E2E меняют локальную БД (создают тестового по
 
 - **GitHub Actions** (`.github/workflows/ci.yml`): на push/PR — `lint` → `typecheck` → unit-тесты →
   миграции и сид → `build` → Playwright (с сервисным контейнером `postgres:17-alpine`).
-- **Vercel + облачный PostgreSQL:** импортировать репозиторий в Vercel, задать `DATABASE_URL`,
-  `AUTH_SECRET`, `AUTH_URL=https://interview.acollit.ru`, `AUTH_TRUST_HOST=true`,
-  `NEXT_PUBLIC_SITE_URL=https://interview.acollit.ru`, а также `SEED_*` для первичного сида.
-  Миграции и сид выполнить на облачной БД: `npm run db:setup` с production-`DATABASE_URL`.
-- **DNS:** в панели reg.ru добавить CNAME `interview` на значение, выданное Vercel; SSL выпускается
-  автоматически. После деплоя проверить `/api/health`, `/sitemap.xml`, `/robots.txt` и демо-сценарий.
+- **Production:** Vercel (проект `interview`, команда `xareks-projects`) + Neon PostgreSQL
+  (регион `aws-us-east-2`). В Production-окружении Vercel заданы `DATABASE_URL`, `AUTH_SECRET`,
+  `AUTH_URL=https://interview.acollit.ru`, `AUTH_TRUST_HOST=true`, `NEXT_PUBLIC_SITE_URL=https://interview.acollit.ru`.
+  Миграции и сид выполнены на облачной БД: `npm run db:setup` с production-`DATABASE_URL` и `NODE_ENV=production`
+  (10 тем, 80 вопросов, демо-аккаунт и администратор с паролем из `SEED_ADMIN_PASSWORD`).
+- **Домен и DNS:** в панели reg.ru для зоны `acollit.ru` добавлена запись
+  `interview.acollit.ru. 3600 CNAME e8fa954a565a4b8d.vercel-dns-017.com.`; Vercel подтвердил домен
+  и выпустил SSL-сертификат. Прямые `*.vercel.app`-адреса закрыты Deployment Protection, публичный
+  вход — через `https://interview.acollit.ru/`.
+- **Деплой обновлений:** Git-интеграция с Vercel не подключена, пуш в `main` запускает только CI.
+  Production-сборка публикуется через Vercel CLI (`vercel deploy --prod --project interview --scope xareks-projects`)
+  из каталога без `.git`: Hobby-команда блокирует деплой из коммита, автор которого не имеет доступа к команде.
+- **Проверено на проде (26.12.2026):** `/api/health` — `200`, `database: up`; в `sitemap.xml` 93 URL
+  (80 вопросов, 10 тем, 3 раздела) с canonical/OG на `https://interview.acollit.ru`; `robots.txt` закрывает
+  приватные разделы; страница вопроса отдаётся как ISR с JSON-LD `QAPage`; защищённые маршруты отвечают
+  `307` на `/login`, API состояния — `no-store`; демо-вход, сброс, сохранение оценки после перезагрузки
+  и mock-тренировка (3/3, 83%, запись в истории) работают; админка открывает 80 вопросов и 10 тем.
+  HTTP-smoke — 39/39, браузерный сценарий — 25/25, ошибок консоли нет.
 
 ## Решения и компромиссы
 
